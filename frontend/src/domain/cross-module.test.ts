@@ -93,6 +93,7 @@ function resetAll() {
     makeRow({ id: 2, status: '已确认', '废液类别': '酸性废液', '产生量': '200', '处置方式': '中和' }),
   ])
   seedModule('handover', [])
+  seedModule('wasteClaims', [])
   seedModule('reagent', [
     makeRow({ id: 1, status: '已确认', '试剂名称': '硫酸', '批号信息': 'B2026001', '有效期': '2027-12-31' }),
     makeRow({ id: 2, status: '已确认', '试剂名称': '标准缓冲液', '批号信息': 'B2024001', '有效期': '2024-12-31' }),

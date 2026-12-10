@@ -9,6 +9,7 @@
 
 import { allRows, listRows, saveRows } from '@/data/local-store'
 import type { EntryRow } from '@/data/types'
+import { overflowWarning } from './waste-handover'
 
 // =====================================================
 // 类型定义
@@ -382,34 +383,31 @@ export function checkInstrumentCalibration(): CrossFlowCheck[] {
 }
 
 /**
- * 10. 废液累积量超标触发移交通知
- * waste 产生量 > 500 触发 handover 通知
+ * 10. 废液累积量超标触发容器领取待办
+ * 只统计尚未处置的已确认废液容器；已处置的出量不再重复计入，
+ * 影响范围也只指本次超量涉及的容器，而不是全部历史交接记录。
  */
 export function checkWasteOverflow(): CrossFlowCheck[] {
   const checks: CrossFlowCheck[] = []
-  const wastes = listRows('waste').filter((r) => r.status === '已确认')
-  const handovers = listRows('handover')
+  const warning = overflowWarning()
+  if (!warning) return checks
 
-  // 累计所有废液产生量
-  let totalVolume = 0
-  for (const w of wastes) {
-    const vol = parseNum(String(w['产生量'] ?? ''))
-    if (!isNaN(vol)) totalVolume += vol
-  }
+  // 待办对象是具体容器；以仍待领取的容器作为跨模块影响行（沿用 waste 行 id）。
+  const affected = warning.items.map((item) => item.wasteId)
 
-  if (totalVolume > 500) {
-    checks.push({
-      id: 'waste-overflow-total',
-      triggerModule: 'waste',
-      targetModule: 'handover',
-      type: '联动通知',
-      summary: `废液累积量 ${totalVolume} 超过 500 限值`,
-      detail: `当前废液累积量 ${totalVolume} 超过 500 限值，需触发分析交接通知，提醒接班人员注意废液处置。当前交接记录共 ${handovers.length} 条。`,
-      ok: false,
-      triggerRowId: 0,
-      affectedRowIds: handovers.map((h) => Number(h.id)),
-    })
-  }
+  checks.push({
+    id: 'waste-overflow-total',
+    triggerModule: 'waste',
+    // 影响范围是本次超量涉及的废液容器，不是历史交接记录；
+    // 交接只承接待办，不因总量提示被整体标成异常。
+    targetModule: 'waste',
+    type: '联动通知',
+    summary: warning.summary,
+    detail: warning.detail,
+    ok: false,
+    triggerRowId: affected[0] ?? 0,
+    affectedRowIds: affected,
+  })
 
   return checks
 }
